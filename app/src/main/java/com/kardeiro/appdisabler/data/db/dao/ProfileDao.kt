@@ -37,10 +37,11 @@ interface ProfileDao {
     suspend fun deleteProfileApps(profileId: Long)
 
     @Transaction
-    suspend fun saveProfileWithApps(profile: ProfileEntity, packageNames: List<String>) {
+    suspend fun saveProfileWithApps(profile: ProfileEntity, packageNames: List<String>): Long {
         val profileId = insertProfile(profile)
         deleteProfileApps(profileId)
         insertProfileApps(packageNames.map { ProfileAppEntity(profileId, it) })
+        return profileId
     }
 
     @Transaction
