@@ -11,6 +11,7 @@ import com.kardeiro.appdisabler.ui.screens.detail.AppDetailScreen
 import com.kardeiro.appdisabler.ui.screens.home.HomeScreen
 import com.kardeiro.appdisabler.ui.screens.profiles.ProfileEditScreen
 import com.kardeiro.appdisabler.ui.screens.profiles.ProfileListScreen
+import com.kardeiro.appdisabler.ui.screens.settings.SettingsScreen
 
 object Routes {
     const val HOME = "home"
@@ -18,6 +19,7 @@ object Routes {
     const val APP_DETAIL = "app_detail/{packageName}"
     const val PROFILE_LIST = "profile_list"
     const val PROFILE_EDIT = "profile_edit/{profileId}"
+    const val SETTINGS = "settings"
 
     fun appDetail(packageName: String) = "app_detail/$packageName"
     fun profileEdit(profileId: Long) = "profile_edit/$profileId"
@@ -37,6 +39,8 @@ fun AppNavigation(navController: NavHostController) {
                 onNavigateToDetail = { packageName ->
                     navController.navigate(Routes.appDetail(packageName))
                 },
+                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
+                onNavigateToProfiles = { navController.navigate(Routes.PROFILE_LIST) },
                 onNavigateBack = { navController.popBackStack() }
             )
         }
@@ -65,6 +69,11 @@ fun AppNavigation(navController: NavHostController) {
             val profileId = backStackEntry.arguments?.getLong("profileId") ?: -1L
             ProfileEditScreen(
                 profileId = profileId,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
