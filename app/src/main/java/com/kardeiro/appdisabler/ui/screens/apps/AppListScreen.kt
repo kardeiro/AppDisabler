@@ -2,6 +2,8 @@ package com.kardeiro.appdisabler.ui.screens.apps
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
@@ -25,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,10 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kardeiro.appdisabler.ui.components.AppGridItem
@@ -61,6 +61,7 @@ fun AppListScreen(
     onNavigateToDetail: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToProfiles: () -> Unit,
+    onNavigateToPicker: () -> Unit,
     onNavigateBack: () -> Unit,
     viewModel: AppListViewModel = viewModel()
 ) {
@@ -100,6 +101,9 @@ fun AppListScreen(
                     actions = {
                         IconButton(onClick = { viewModel.toggleSearchVisibility() }) {
                             Icon(Icons.Default.Search, contentDescription = "Buscar")
+                        }
+                        IconButton(onClick = onNavigateToPicker) {
+                            Icon(Icons.Default.Add, contentDescription = "Adicionar apps")
                         }
                         Box {
                             IconButton(onClick = { showMenu = true }) {
@@ -158,8 +162,8 @@ fun AppListScreen(
         },
         floatingActionButton = {
             if (!uiState.isSelectionMode) {
-                FloatingActionButton(onClick = { onNavigateToProfiles() }) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = "Perfis")
+                FloatingActionButton(onClick = onNavigateToPicker) {
+                    Icon(Icons.Default.Add, contentDescription = "Adicionar apps")
                 }
             }
         },
@@ -183,49 +187,6 @@ fun AppListScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = uiState.typeFilter == AppTypeFilter.ALL && uiState.statusFilter == StatusFilter.ALL,
-                    onClick = {
-                        viewModel.setTypeFilter(AppTypeFilter.ALL)
-                        viewModel.setStatusFilter(StatusFilter.ALL)
-                    },
-                    label = { Text("Todos") }
-                )
-                FilterChip(
-                    selected = uiState.typeFilter == AppTypeFilter.SYSTEM,
-                    onClick = {
-                        viewModel.setTypeFilter(
-                            if (uiState.typeFilter == AppTypeFilter.SYSTEM) AppTypeFilter.ALL else AppTypeFilter.SYSTEM
-                        )
-                    },
-                    label = { Text("Sistema") }
-                )
-                FilterChip(
-                    selected = uiState.typeFilter == AppTypeFilter.USER,
-                    onClick = {
-                        viewModel.setTypeFilter(
-                            if (uiState.typeFilter == AppTypeFilter.USER) AppTypeFilter.ALL else AppTypeFilter.USER
-                        )
-                    },
-                    label = { Text("Usuário") }
-                )
-                FilterChip(
-                    selected = uiState.statusFilter == StatusFilter.DISABLED,
-                    onClick = {
-                        viewModel.setStatusFilter(
-                            if (uiState.statusFilter == StatusFilter.DISABLED) StatusFilter.ALL else StatusFilter.DISABLED
-                        )
-                    },
-                    label = { Text("Desativados") }
-                )
-            }
-
             if (uiState.isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -238,10 +199,15 @@ fun AppListScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        "Nenhum aplicativo encontrado",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "Nenhum aplicativo adicionado",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        TextButton(onClick = onNavigateToPicker) {
+                            Text("Toque para adicionar aplicativos")
+                        }
+                    }
                 }
             } else {
                 val apps = uiState.apps
@@ -273,20 +239,23 @@ fun AppListScreen(
                                     if (isDragSelecting) {
                                         change.consume()
                                         val pos = change.position
-                                        gridState.layoutInfo.visibleItemsInfo.forEach { itemInfo ->
-                                            val bounds = itemInfo.offset.let { offset ->
-                                                val size = itemInfo.size
-                                                android.graphics.Rect(
-                                                    offset.x, offset.y,
-                                                    offset.x + size.width, offset.y + size.height
-                                                )
-                                            }
-                                            if (bounds.contains(pos.x.toInt(), pos.y.toInt())) {
-                                                val index = itemInfo.index
-                                                if (index < apps.size) {
-                                                    viewModel.addToSelection(apps[index].packageName)
+                                        val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                                        val touchedItem = visibleItems.find { itemInfo ->
+                                            val ox = itemInfo.offset.x
+                                            val oy = itemInfo.offset.y
+                                            val w = itemInfo.size.width
+                                            val h = itemInfo.size.height
+                                            pos.x.toInt() in ox..(ox + w) && pos.y.toInt() in oy..(oy + h)
+                                        }
+                                        if (touchedItem != null) {
+                                            val rowY = touchedItem.offset.y
+                                            val rowPackages = visibleItems
+                                                .filter { it.offset.y == rowY }
+                                                .mapNotNull { itemInfo ->
+                                                    val idx = itemInfo.index
+                                                    if (idx < apps.size) apps[idx].packageName else null
                                                 }
-                                            }
+                                            viewModel.addToSelection(rowPackages)
                                         }
                                     }
                                 } while (true)

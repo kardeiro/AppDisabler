@@ -3,7 +3,6 @@ package com.kardeiro.appdisabler.ui.screens.apps
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kardeiro.appdisabler.domain.model.AppInfo
-import com.kardeiro.appdisabler.shizuku.CommandResult
 import com.kardeiro.appdisabler.util.ServiceLocator
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +21,6 @@ data class AppListUiState(
     val isLoading: Boolean = true,
     val searchQuery: String = "",
     val isSearchVisible: Boolean = false,
-    val typeFilter: AppTypeFilter = AppTypeFilter.ALL,
-    val statusFilter: StatusFilter = StatusFilter.ALL,
     val selectedPackages: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
     val isProcessing: Boolean = false
@@ -33,11 +30,11 @@ class AppListViewModel : ViewModel() {
 
     private val appRepository = ServiceLocator.appRepository
     private val packageCommand = ServiceLocator.packageCommand
+    private val prefs = ServiceLocator.prefs
 
     private val _allApps = MutableStateFlow<List<AppInfo>>(emptyList())
+    private val _addedPackages = MutableStateFlow<Set<String>>(emptySet())
     private val _searchQuery = MutableStateFlow("")
-    private val _typeFilter = MutableStateFlow(AppTypeFilter.ALL)
-    private val _statusFilter = MutableStateFlow(StatusFilter.ALL)
     private val _isLoading = MutableStateFlow(true)
     private val _selectedPackages = MutableStateFlow<Set<String>>(emptySet())
     private val _isSelectionMode = MutableStateFlow(false)
@@ -51,36 +48,28 @@ class AppListViewModel : ViewModel() {
     val uiState: StateFlow<AppListUiState> = _uiState.asStateFlow()
 
     init {
+        val saved = prefs.getStringSet("added_packages", emptySet()) ?: emptySet()
+        _addedPackages.value = saved
+
         viewModelScope.launch {
             combine(
-                combine(_allApps, _searchQuery, _typeFilter, _statusFilter) { apps, query, type, status ->
-                    apps.filter { app ->
-                        val matchesSearch = app.label.contains(query, ignoreCase = true) ||
+                combine(_allApps, _addedPackages, _searchQuery, _isLoading) { apps, added, query, loading ->
+                    val addedApps = apps.filter { it.packageName in added }
+                    val filtered = addedApps.filter { app ->
+                        app.label.contains(query, ignoreCase = true) ||
                             app.packageName.contains(query, ignoreCase = true)
-                        val matchesType = when (type) {
-                            AppTypeFilter.ALL -> true
-                            AppTypeFilter.SYSTEM -> app.isSystemApp
-                            AppTypeFilter.USER -> !app.isSystemApp
-                        }
-                        val matchesStatus = when (status) {
-                            StatusFilter.ALL -> true
-                            StatusFilter.ENABLED -> app.isEnabled
-                            StatusFilter.DISABLED -> !app.isEnabled
-                        }
-                        matchesSearch && matchesType && matchesStatus
                     }
+                    Pair(filtered, loading)
                 },
                 combine(_selectedPackages, _isSelectionMode, _isProcessing) { selected, selMode, processing ->
                     Triple(selected, selMode, processing)
                 }
-            ) { filteredApps, selectionState ->
+            ) { filterResult, selectionState ->
                 AppListUiState(
-                    apps = filteredApps,
-                    isLoading = _isLoading.value,
+                    apps = filterResult.first,
+                    isLoading = filterResult.second,
                     searchQuery = _searchQuery.value,
                     isSearchVisible = _isSearchVisible.value,
-                    typeFilter = _typeFilter.value,
-                    statusFilter = _statusFilter.value,
                     selectedPackages = selectionState.first,
                     isSelectionMode = selectionState.second,
                     isProcessing = selectionState.third
@@ -100,6 +89,20 @@ class AppListViewModel : ViewModel() {
         }
     }
 
+    fun addApps(packageNames: List<String>) {
+        val current = _addedPackages.value.toMutableSet()
+        current.addAll(packageNames)
+        _addedPackages.value = current
+        prefs.edit().putStringSet("added_packages", current).apply()
+    }
+
+    fun removeApp(packageName: String) {
+        val current = _addedPackages.value.toMutableSet()
+        current.remove(packageName)
+        _addedPackages.value = current
+        prefs.edit().putStringSet("added_packages", current).apply()
+    }
+
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -109,14 +112,6 @@ class AppListViewModel : ViewModel() {
         if (!_isSearchVisible.value) {
             _searchQuery.value = ""
         }
-    }
-
-    fun setTypeFilter(filter: AppTypeFilter) {
-        _typeFilter.value = filter
-    }
-
-    fun setStatusFilter(filter: StatusFilter) {
-        _statusFilter.value = filter
     }
 
     fun startSelection(packageName: String) {
@@ -137,13 +132,7 @@ class AppListViewModel : ViewModel() {
         }
     }
 
-    fun addToSelection(packageName: String) {
-        val current = _selectedPackages.value.toMutableSet()
-        current.add(packageName)
-        _selectedPackages.value = current
-    }
-
-    fun selectRange(packageNames: List<String>) {
+    fun addToSelection(packageNames: List<String>) {
         val current = _selectedPackages.value.toMutableSet()
         current.addAll(packageNames)
         _selectedPackages.value = current
