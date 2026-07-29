@@ -1,5 +1,6 @@
 package com.kardeiro.appdisabler.ui.screens.profiles
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,15 +110,17 @@ fun ProfileEditScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(uiState.allApps, key = { it.packageName }) { app ->
+                        val isSelected = uiState.selectedPackages.contains(app.packageName)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { viewModel.togglePackage(app.packageName) }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
-                                checked = uiState.selectedPackages.contains(app.packageName),
-                                onCheckedChange = { viewModel.togglePackage(app.packageName) }
+                                checked = isSelected,
+                                onCheckedChange = null
                             )
                             AppIcon(
                                 app = app,
@@ -129,6 +133,15 @@ fun ProfileEditScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                            if (isSelected) {
+                                IconButton(onClick = { viewModel.togglePackage(app.packageName) }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Remover",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
                         }
                     }

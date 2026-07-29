@@ -1,14 +1,12 @@
 package com.kardeiro.appdisabler.ui.screens.apps
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,11 +17,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -32,6 +28,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,8 +52,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kardeiro.appdisabler.ui.components.AppGridItem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppListScreen(
     onNavigateToDetail: (String) -> Unit,
@@ -69,10 +69,42 @@ fun AppListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
+    val sheetState = rememberModalBottomSheetState()
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvent.collect { message ->
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    if (uiState.showBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { viewModel.dismissSheet() },
+            sheetState = sheetState
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 32.dp)
+            ) {
+                Text(
+                    "${uiState.selectedPackages.size} app(s) selecionado(s)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                )
+                TextButton(
+                    onClick = { viewModel.freezeSelected() },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Text("Congelar (desativar)", style = MaterialTheme.typography.bodyLarge)
+                }
+                TextButton(
+                    onClick = { viewModel.unfreezeSelected() },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Text("Descongelar (ativar)", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         }
     }
 
@@ -128,33 +160,6 @@ fun AppListScreen(
                                     }
                                 )
                             }
-                        }
-                    }
-                )
-            }
-        },
-        bottomBar = {
-            if (uiState.isSelectionMode) {
-                BottomAppBar(
-                    actions = {
-                        TextButton(
-                            onClick = { viewModel.enableSelected() },
-                            enabled = !uiState.isProcessing
-                        ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null)
-                            Text(" Ativar", modifier = Modifier.padding(start = 4.dp))
-                        }
-                        TextButton(
-                            onClick = { viewModel.disableSelected() },
-                            enabled = !uiState.isProcessing
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = null)
-                            Text(" Desativar", modifier = Modifier.padding(start = 4.dp))
-                        }
-                    },
-                    floatingActionButton = {
-                        if (uiState.isProcessing) {
-                            CircularProgressIndicator(modifier = Modifier.padding(8.dp))
                         }
                     }
                 )
@@ -220,19 +225,51 @@ fun AppListScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(uiState.isSelectionMode) {
+                        .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                                val downPos = down.position
+                                var longPressTriggered = false
                                 var isDragSelecting = false
+                                val visitedRows = mutableListOf<Int>()
+                                var longPressJob: kotlinx.coroutines.Job? = null
+
+                                longPressJob = coroutineScope.launch {
+                                    delay(300L)
+                                    longPressTriggered = true
+                                    val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                                    val touchedItem = visibleItems.find { itemInfo ->
+                                        val ox = itemInfo.offset.x
+                                        val oy = itemInfo.offset.y
+                                        val w = itemInfo.size.width
+                                        val h = itemInfo.size.height
+                                        downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
+                                    }
+                                    if (touchedItem != null) {
+                                        val idx = touchedItem.index
+                                        if (idx < apps.size) {
+                                            viewModel.startSelection(apps[idx].packageName)
+                                            visitedRows.add(touchedItem.offset.y)
+                                        }
+                                    }
+                                }
 
                                 do {
                                     val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull() ?: break
 
-                                    if (!change.pressed) break
+                                    if (!change.pressed) {
+                                        longPressJob?.cancel()
+                                        break
+                                    }
 
-                                    val dragDist = (change.position - down.position).getDistance()
-                                    if (!isDragSelecting && dragDist > 40f && uiState.isSelectionMode) {
+                                    val dist = (change.position - downPos).getDistance()
+                                    if (dist > 20f && !longPressTriggered) {
+                                        longPressJob?.cancel()
+                                        break
+                                    }
+
+                                    if (longPressTriggered && dist > 20f) {
                                         isDragSelecting = true
                                     }
 
@@ -249,35 +286,60 @@ fun AppListScreen(
                                         }
                                         if (touchedItem != null) {
                                             val rowY = touchedItem.offset.y
-                                            val rowPackages = visibleItems
-                                                .filter { it.offset.y == rowY }
-                                                .mapNotNull { itemInfo ->
-                                                    val idx = itemInfo.index
-                                                    if (idx < apps.size) apps[idx].packageName else null
+                                            if (rowY != visitedRows.lastOrNull()) {
+                                                if (visitedRows.contains(rowY)) {
+                                                    val removedRows = mutableListOf<Int>()
+                                                    while (visitedRows.lastOrNull() != rowY) {
+                                                        visitedRows.lastOrNull()?.let { removedRows.add(it) }
+                                                        visitedRows.removeAt(visitedRows.size - 1)
+                                                    }
+                                                    val pkgsToDeselect = visibleItems
+                                                        .filter { it.offset.y in removedRows }
+                                                        .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
+                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    newSel.removeAll(pkgsToDeselect)
+                                                    viewModel.setSelection(newSel)
+                                                } else {
+                                                    visitedRows.add(rowY)
+                                                    val rowPackages = visibleItems
+                                                        .filter { it.offset.y == rowY }
+                                                        .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
+                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    newSel.addAll(rowPackages)
+                                                    viewModel.setSelection(newSel)
                                                 }
-                                            viewModel.addToSelection(rowPackages)
+                                            }
                                         }
                                     }
                                 } while (true)
+
+                                if (isDragSelecting && viewModel.uiState.value.selectedPackages.isNotEmpty()) {
+                                    viewModel.showSheet()
+                                } else if (!longPressTriggered && !isDragSelecting) {
+                                    val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                                    val tappedItem = visibleItems.find { itemInfo ->
+                                        val ox = itemInfo.offset.x
+                                        val oy = itemInfo.offset.y
+                                        val w = itemInfo.size.width
+                                        val h = itemInfo.size.height
+                                        downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
+                                    }
+                                    if (tappedItem != null && tappedItem.index < apps.size) {
+                                        val pkg = apps[tappedItem.index].packageName
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(pkg)
+                                        } else {
+                                            onNavigateToDetail(pkg)
+                                        }
+                                    }
+                                }
                             }
                         }
                 ) {
                     items(apps, key = { it.packageName }) { app ->
                         AppGridItem(
                             app = app,
-                            isSelected = uiState.selectedPackages.contains(app.packageName),
-                            onClick = {
-                                if (uiState.isSelectionMode) {
-                                    viewModel.toggleSelection(app.packageName)
-                                } else {
-                                    onNavigateToDetail(app.packageName)
-                                }
-                            },
-                            onLongClick = {
-                                if (!uiState.isSelectionMode) {
-                                    viewModel.startSelection(app.packageName)
-                                }
-                            }
+                            isSelected = uiState.selectedPackages.contains(app.packageName)
                         )
                     }
                 }

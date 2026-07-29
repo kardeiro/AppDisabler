@@ -1,5 +1,6 @@
 package com.kardeiro.appdisabler.ui.screens.picker
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,14 +117,15 @@ fun AppPickerScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable(enabled = !isAdded) {
+                                    viewModel.toggleSelection(app.packageName)
+                                }
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = isSelected || isAdded,
-                                onCheckedChange = {
-                                    if (!isAdded) viewModel.toggleSelection(app.packageName)
-                                },
+                                onCheckedChange = null,
                                 enabled = !isAdded
                             )
                             AppIcon(

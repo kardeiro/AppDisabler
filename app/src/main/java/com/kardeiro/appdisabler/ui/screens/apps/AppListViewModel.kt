@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-enum class AppTypeFilter { ALL, SYSTEM, USER }
-enum class StatusFilter { ALL, ENABLED, DISABLED }
-
 data class AppListUiState(
     val apps: List<AppInfo> = emptyList(),
     val isLoading: Boolean = true,
@@ -23,7 +20,8 @@ data class AppListUiState(
     val isSearchVisible: Boolean = false,
     val selectedPackages: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
-    val isProcessing: Boolean = false
+    val isProcessing: Boolean = false,
+    val showBottomSheet: Boolean = false
 )
 
 class AppListViewModel : ViewModel() {
@@ -40,6 +38,7 @@ class AppListViewModel : ViewModel() {
     private val _isSelectionMode = MutableStateFlow(false)
     private val _isProcessing = MutableStateFlow(false)
     private val _isSearchVisible = MutableStateFlow(false)
+    private val _showBottomSheet = MutableStateFlow(false)
 
     private val _snackbarEvent = MutableSharedFlow<String>()
     val snackbarEvent: SharedFlow<String> = _snackbarEvent.asSharedFlow()
@@ -61,18 +60,20 @@ class AppListViewModel : ViewModel() {
                     }
                     Pair(filtered, loading)
                 },
-                combine(_selectedPackages, _isSelectionMode, _isProcessing) { selected, selMode, processing ->
-                    Triple(selected, selMode, processing)
+                combine(_selectedPackages, _isSelectionMode, _isProcessing, _showBottomSheet) { selected, selMode, processing, sheet ->
+                    data class SelState(val s: Set<String>, val m: Boolean, val p: Boolean, val b: Boolean)
+                    SelState(selected, selMode, processing, sheet)
                 }
-            ) { filterResult, selectionState ->
+            ) { filterResult, sel ->
                 AppListUiState(
                     apps = filterResult.first,
                     isLoading = filterResult.second,
                     searchQuery = _searchQuery.value,
                     isSearchVisible = _isSearchVisible.value,
-                    selectedPackages = selectionState.first,
-                    isSelectionMode = selectionState.second,
-                    isProcessing = selectionState.third
+                    selectedPackages = sel.s,
+                    isSelectionMode = sel.m,
+                    isProcessing = sel.p,
+                    showBottomSheet = sel.b
                 )
             }.collect { state ->
                 _uiState.value = state
@@ -132,48 +133,32 @@ class AppListViewModel : ViewModel() {
         }
     }
 
-    fun addToSelection(packageNames: List<String>) {
-        val current = _selectedPackages.value.toMutableSet()
-        current.addAll(packageNames)
-        _selectedPackages.value = current
+    fun setSelection(packages: Set<String>) {
+        _selectedPackages.value = packages
+        _isSelectionMode.value = packages.isNotEmpty()
     }
 
     fun clearSelection() {
         _selectedPackages.value = emptySet()
         _isSelectionMode.value = false
+        _showBottomSheet.value = false
     }
 
-    fun enableSelected() {
-        val packages = _selectedPackages.value.toList()
-        if (packages.isEmpty()) return
-        viewModelScope.launch {
-            _isProcessing.value = true
-            var successCount = 0
-            var failCount = 0
-            val failures = mutableListOf<String>()
-            packages.forEach { pkg ->
-                val result = packageCommand.enablePackage(pkg)
-                if (result.success) successCount++ else {
-                    failCount++
-                    failures.add(result.message)
-                }
-            }
-            _isProcessing.value = false
-            _allApps.value = appRepository.getInstalledApps()
-            clearSelection()
-            val msg = when {
-                failCount == 0 -> "$successCount app(s) ativado(s) com sucesso"
-                successCount == 0 -> "Falha ao ativar $failCount app(s): ${failures.first()}"
-                else -> "$successCount ativado(s), $failCount falha(s): ${failures.first()}"
-            }
-            _snackbarEvent.emit(msg)
+    fun showSheet() {
+        if (_selectedPackages.value.isNotEmpty()) {
+            _showBottomSheet.value = true
         }
     }
 
-    fun disableSelected() {
+    fun dismissSheet() {
+        _showBottomSheet.value = false
+    }
+
+    fun freezeSelected() {
         val packages = _selectedPackages.value.toList()
         if (packages.isEmpty()) return
         viewModelScope.launch {
+            _showBottomSheet.value = false
             _isProcessing.value = true
             var successCount = 0
             var failCount = 0
@@ -189,25 +174,47 @@ class AppListViewModel : ViewModel() {
             _allApps.value = appRepository.getInstalledApps()
             clearSelection()
             val msg = when {
-                failCount == 0 -> "$successCount app(s) desativado(s) com sucesso"
-                successCount == 0 -> "Falha ao desativar $failCount app(s): ${failures.first()}"
-                else -> "$successCount desativado(s), $failCount falha(s): ${failures.first()}"
+                failCount == 0 -> "$successCount app(s) congelado(s) com sucesso"
+                successCount == 0 -> "Falha ao congelar $failCount app(s): ${failures.first()}"
+                else -> "$successCount congelado(s), $failCount falha(s): ${failures.first()}"
             }
             _snackbarEvent.emit(msg)
         }
     }
 
-    fun togglePackageState(packageName: String, enable: Boolean) {
+    fun unfreezeSelected() {
+        val packages = _selectedPackages.value.toList()
+        if (packages.isEmpty()) return
         viewModelScope.launch {
+            _showBottomSheet.value = false
             _isProcessing.value = true
-            val result = if (enable) {
-                packageCommand.enablePackage(packageName)
-            } else {
-                packageCommand.disablePackage(packageName)
+            var successCount = 0
+            var failCount = 0
+            val failures = mutableListOf<String>()
+            packages.forEach { pkg ->
+                val result = packageCommand.enablePackage(pkg)
+                if (result.success) successCount++ else {
+                    failCount++
+                    failures.add(result.message)
+                }
             }
             _isProcessing.value = false
             _allApps.value = appRepository.getInstalledApps()
-            _snackbarEvent.emit(result.message)
+            clearSelection()
+            val msg = when {
+                failCount == 0 -> "$successCount app(s) descongelado(s) com sucesso"
+                successCount == 0 -> "Falha ao descongelar $failCount app(s): ${failures.first()}"
+                else -> "$successCount descongelado(s), $failCount falha(s): ${failures.first()}"
+            }
+            _snackbarEvent.emit(msg)
         }
+    }
+
+    fun enableSelected() {
+        unfreezeSelected()
+    }
+
+    fun disableSelected() {
+        freezeSelected()
     }
 }
