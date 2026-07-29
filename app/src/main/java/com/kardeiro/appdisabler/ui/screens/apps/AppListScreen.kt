@@ -244,8 +244,12 @@ fun AppListScreen(
                                         pos.x.toInt() in ox..(ox + w) && pos.y.toInt() in oy..(oy + h)
                                     }
                                     if (touchedItem != null && touchedItem.index < apps.size) {
-                                        viewModel.startSelection(apps[touchedItem.index].packageName)
-                                        visitedRows.add(touchedItem.offset.y)
+                                        val rowY = touchedItem.offset.y
+                                        val rowPackages = visibleItems
+                                            .filter { it.offset.y == rowY }
+                                            .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
+                                        viewModel.setSelection(rowPackages.toSet())
+                                        visitedRows.add(rowY)
                                     }
                                     do {
                                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
