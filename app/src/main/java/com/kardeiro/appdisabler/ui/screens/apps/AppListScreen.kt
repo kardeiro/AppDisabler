@@ -234,7 +234,7 @@ fun AppListScreen(
                                 val visitedRows = mutableListOf<Int>()
                                 var longPressJob: kotlinx.coroutines.Job? = null
 
-                                longPressJob = coroutineScope.launch {
+                                longPressJob = launch {
                                     delay(300L)
                                     longPressTriggered = true
                                     val visibleItems = gridState.layoutInfo.visibleItemsInfo
