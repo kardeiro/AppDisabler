@@ -226,6 +226,7 @@ fun AppListScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
+                            val pointerScope = this
                             awaitEachGesture {
                                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
                                 val downPos = down.position
@@ -234,7 +235,7 @@ fun AppListScreen(
                                 val visitedRows = mutableListOf<Int>()
                                 var longPressJob: kotlinx.coroutines.Job? = null
 
-                                longPressJob = launch {
+                                longPressJob = pointerScope.launch {
                                     delay(300L)
                                     longPressTriggered = true
                                     val visibleItems = gridState.layoutInfo.visibleItemsInfo
