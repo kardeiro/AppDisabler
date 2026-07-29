@@ -2,6 +2,7 @@ package com.kardeiro.appdisabler.data.repository
 
 import com.kardeiro.appdisabler.data.db.dao.ProfileDao
 import com.kardeiro.appdisabler.data.db.entity.ProfileEntity
+import com.kardeiro.appdisabler.data.db.entity.ProfileWithApps
 import com.kardeiro.appdisabler.domain.model.Profile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -9,10 +10,9 @@ import kotlinx.coroutines.flow.map
 class ProfileRepository(private val dao: ProfileDao) {
 
     fun getAllProfiles(): Flow<List<Profile>> {
-        return dao.getAllProfiles().map { entities ->
-            entities.map { entity ->
-                val packages = dao.getPackageNamesForProfile(entity.id)
-                Profile(id = entity.id, name = entity.name, packageNames = packages)
+        return dao.getAllProfilesWithApps().map { list ->
+            list.map { (profile, apps) ->
+                Profile(id = profile.id, name = profile.name, packageNames = apps.map { it.packageName })
             }
         }
     }
