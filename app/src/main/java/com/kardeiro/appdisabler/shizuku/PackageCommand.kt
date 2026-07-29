@@ -1,7 +1,10 @@
 package com.kardeiro.appdisabler.shizuku
 
+import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import rikka.shizuku.Shizuku
 
 data class CommandResult(
@@ -15,25 +18,40 @@ class PackageCommand {
     suspend fun setPackageState(packageName: String, enable: Boolean): CommandResult =
         withContext(Dispatchers.IO) {
             try {
-                val state = if (enable) "enable" else "disable-user --user 0"
-                val process = Shizuku.newProcess(
-                    arrayOf("sh", "-c", "pm $state $packageName"),
-                    null,
-                    null
-                )
-                val exitCode = process.waitFor()
-                if (exitCode == 0) {
-                    CommandResult(
+                if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                    return@withContext CommandResult(
                         packageName = packageName,
-                        success = true,
-                        message = if (enable) "App ativado com sucesso" else "App desativado com sucesso"
+                        success = false,
+                        message = "Permissão do Shizuku não concedida"
                     )
+                }
+                val args = if (enable) {
+                    arrayOf("pm", "enable", packageName)
                 } else {
-                    val error = process.errorStream.bufferedReader().readText()
+                    arrayOf("pm", "disable-user", "--user", "0", packageName)
+                }
+                val process = Shizuku.newProcess(args, null, null)
+                try {
+                    val exitCode = withTimeout(10_000L) { process.waitFor() }
+                    if (exitCode == 0) {
+                        CommandResult(
+                            packageName = packageName,
+                            success = true,
+                            message = if (enable) "App ativado com sucesso" else "App desativado com sucesso"
+                        )
+                    } else {
+                        CommandResult(
+                            packageName = packageName,
+                            success = false,
+                            message = "Erro ao executar comando (código $exitCode)"
+                        )
+                    }
+                } catch (e: TimeoutCancellationException) {
+                    process.destroy()
                     CommandResult(
                         packageName = packageName,
                         success = false,
-                        message = "Erro ao executar comando: $error"
+                        message = "Comando excedeu o tempo limite"
                     )
                 }
             } catch (e: Exception) {

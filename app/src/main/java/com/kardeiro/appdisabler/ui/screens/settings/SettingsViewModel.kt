@@ -73,9 +73,9 @@ class SettingsViewModel : ViewModel() {
                 context.contentResolver.openOutputStream(uri)?.use { stream ->
                     stream.write(json.toByteArray())
                 }
-                _messageEvent.emit("${profiles.size} perfil(is) exportado(s) com sucesso")
+                _messageEvent.tryEmit("${profiles.size} perfil(is) exportado(s) com sucesso")
             } catch (e: Exception) {
-                _messageEvent.emit("Erro ao exportar: ${e.message}")
+                _messageEvent.tryEmit("Erro ao exportar: ${e.message}")
             }
         }
     }
@@ -87,14 +87,17 @@ class SettingsViewModel : ViewModel() {
                     stream.bufferedReader().readText()
                 } ?: throw Exception("Arquivo vazio")
                 val importData = Json.decodeFromString<ExportData>(json)
+                val packageNameRegex = Regex("^[a-zA-Z0-9._]+$")
                 var count = 0
                 importData.profiles.forEach { profile ->
+                    val valid = profile.packageNames.all { it.matches(packageNameRegex) }
+                    if (!valid) throw IllegalArgumentException("Nome de pacote inválido encontrado no arquivo")
                     profileRepository.saveProfile(profile.name, profile.packageNames)
                     count++
                 }
-                _messageEvent.emit("$count perfil(is) importado(s) com sucesso")
+                _messageEvent.tryEmit("$count perfil(is) importado(s) com sucesso")
             } catch (e: Exception) {
-                _messageEvent.emit("Erro ao importar: ${e.message}")
+                _messageEvent.tryEmit("Erro ao importar: ${e.message}")
             }
         }
     }

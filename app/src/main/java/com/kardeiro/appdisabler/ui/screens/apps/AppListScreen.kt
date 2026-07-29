@@ -3,6 +3,7 @@ package com.kardeiro.appdisabler.ui.screens.apps
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,12 +93,14 @@ fun AppListScreen(
                 )
                 TextButton(
                     onClick = { viewModel.freezeSelected() },
+                    enabled = !uiState.isProcessing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Text("Congelar (desativar)", style = MaterialTheme.typography.bodyLarge)
                 }
                 TextButton(
                     onClick = { viewModel.unfreezeSelected() },
+                    enabled = !uiState.isProcessing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Text("Descongelar (ativar)", style = MaterialTheme.typography.bodyLarge)
@@ -227,49 +230,32 @@ fun AppListScreen(
                             awaitEachGesture {
                                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
                                 val downPos = down.position
-                                var longPressTriggered = false
-                                var isDragSelecting = false
-                                var fingerLifted = false
                                 val visitedRows = mutableListOf<Int>()
 
-                                while (!longPressTriggered && !fingerLifted) {
-                                    val event = kotlinx.coroutines.withTimeoutOrNull(300L) {
-                                        awaitPointerEvent(pass = PointerEventPass.Initial)
+                                val longPress = awaitLongPressOrCancellation(down.id)
+                                if (longPress != null) {
+                                    val pos = longPress.position
+                                    val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                                    val touchedItem = visibleItems.find { itemInfo ->
+                                        val ox = itemInfo.offset.x
+                                        val oy = itemInfo.offset.y
+                                        val w = itemInfo.size.width
+                                        val h = itemInfo.size.height
+                                        pos.x.toInt() in ox..(ox + w) && pos.y.toInt() in oy..(oy + h)
                                     }
-                                    if (event == null) {
-                                        longPressTriggered = true
-                                        val visibleItems = gridState.layoutInfo.visibleItemsInfo
-                                        val touchedItem = visibleItems.find { itemInfo ->
-                                            val ox = itemInfo.offset.x
-                                            val oy = itemInfo.offset.y
-                                            val w = itemInfo.size.width
-                                            val h = itemInfo.size.height
-                                            downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
-                                        }
-                                        if (touchedItem != null && touchedItem.index < apps.size) {
-                                            viewModel.startSelection(apps[touchedItem.index].packageName)
-                                            visitedRows.add(touchedItem.offset.y)
-                                        }
-                                        break
+                                    if (touchedItem != null && touchedItem.index < apps.size) {
+                                        val rowY = touchedItem.offset.y
+                                        val rowPackages = visibleItems
+                                            .filter { it.offset.y == rowY }
+                                            .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
+                                        viewModel.setSelection(rowPackages.toSet())
+                                        visitedRows.add(rowY)
                                     }
-                                    val change = event.changes.firstOrNull() ?: break
-                                    if (!change.pressed) {
-                                        fingerLifted = true
-                                        break
-                                    }
-                                    val dist = (change.position - downPos).getDistance()
-                                    if (dist > 20f) {
-                                        break
-                                    }
-                                }
-
-                                if (longPressTriggered) {
                                     do {
                                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                         val change = event.changes.firstOrNull() ?: break
                                         if (!change.pressed) break
 
-                                        isDragSelecting = true
                                         change.consume()
                                         val pos = change.position
                                         val visibleItems = gridState.layoutInfo.visibleItemsInfo
@@ -292,7 +278,7 @@ fun AppListScreen(
                                                     val pkgsToDeselect = visibleItems
                                                         .filter { it.offset.y in removedRows }
                                                         .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
-                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    val newSel = viewModel.selectedPackagesSnapshot.toMutableSet()
                                                     newSel.removeAll(pkgsToDeselect)
                                                     viewModel.setSelection(newSel)
                                                 } else {
@@ -300,7 +286,7 @@ fun AppListScreen(
                                                     val rowPackages = visibleItems
                                                         .filter { it.offset.y == rowY }
                                                         .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
-                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    val newSel = viewModel.selectedPackagesSnapshot.toMutableSet()
                                                     newSel.addAll(rowPackages)
                                                     viewModel.setSelection(newSel)
                                                 }
@@ -308,10 +294,10 @@ fun AppListScreen(
                                         }
                                     } while (true)
 
-                                    if (viewModel.uiState.value.selectedPackages.isNotEmpty()) {
+                                    if (viewModel.selectedPackagesSnapshot.isNotEmpty()) {
                                         viewModel.showSheet()
                                     }
-                                } else if (fingerLifted) {
+                                } else {
                                     val visibleItems = gridState.layoutInfo.visibleItemsInfo
                                     val tappedItem = visibleItems.find { itemInfo ->
                                         val ox = itemInfo.offset.x

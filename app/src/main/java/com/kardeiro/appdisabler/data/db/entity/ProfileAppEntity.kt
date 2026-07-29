@@ -1,8 +1,10 @@
 package com.kardeiro.appdisabler.data.db.entity
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.Relation
 
 @Entity(
     tableName = "profile_apps",
@@ -20,4 +22,13 @@ import androidx.room.Index
 data class ProfileAppEntity(
     val profileId: Long,
     val packageName: String
+)
+
+data class ProfileWithApps(
+    @Embedded val profile: ProfileEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "profileId"
+    )
+    val apps: List<ProfileAppEntity>
 )

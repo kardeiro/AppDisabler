@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.List
@@ -34,7 +36,7 @@ import com.kardeiro.appdisabler.ui.components.ShizukuStatusBanner
 fun HomeScreen(
     onNavigateToAppList: () -> Unit,
     onNavigateToProfiles: () -> Unit,
-    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
+    viewModel: HomeViewModel = viewModel()
 ) {
     val isAvailable by viewModel.isShizukuAvailable.collectAsState()
     val isPermissionGranted by viewModel.isPermissionGranted.collectAsState()
@@ -51,7 +53,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ShizukuStatusBanner(

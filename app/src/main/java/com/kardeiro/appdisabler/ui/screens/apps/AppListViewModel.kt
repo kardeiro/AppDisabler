@@ -24,6 +24,13 @@ data class AppListUiState(
     val showBottomSheet: Boolean = false
 )
 
+private data class SelState(
+    val s: Set<String>,
+    val m: Boolean,
+    val p: Boolean,
+    val b: Boolean
+)
+
 class AppListViewModel : ViewModel() {
 
     private val appRepository = ServiceLocator.appRepository
@@ -43,6 +50,9 @@ class AppListViewModel : ViewModel() {
     private val _snackbarEvent = MutableSharedFlow<String>()
     val snackbarEvent: SharedFlow<String> = _snackbarEvent.asSharedFlow()
 
+    val selectedPackagesSnapshot: Set<String>
+        get() = _selectedPackages.value
+
     private val _uiState = MutableStateFlow(AppListUiState())
     val uiState: StateFlow<AppListUiState> = _uiState.asStateFlow()
 
@@ -61,7 +71,6 @@ class AppListViewModel : ViewModel() {
                     Pair(filtered, loading)
                 },
                 combine(_selectedPackages, _isSelectionMode, _isProcessing, _showBottomSheet) { selected, selMode, processing, sheet ->
-                    data class SelState(val s: Set<String>, val m: Boolean, val p: Boolean, val b: Boolean)
                     SelState(selected, selMode, processing, sheet)
                 }
             ) { filterResult, sel ->
@@ -156,35 +165,17 @@ class AppListViewModel : ViewModel() {
 
     fun freezeSelected() {
         val packages = _selectedPackages.value.toList()
-        if (packages.isEmpty()) return
-        viewModelScope.launch {
-            _showBottomSheet.value = false
-            _isProcessing.value = true
-            var successCount = 0
-            var failCount = 0
-            val failures = mutableListOf<String>()
-            packages.forEach { pkg ->
-                val result = packageCommand.disablePackage(pkg)
-                if (result.success) successCount++ else {
-                    failCount++
-                    failures.add(result.message)
-                }
-            }
-            _isProcessing.value = false
-            _allApps.value = appRepository.getInstalledApps()
-            clearSelection()
-            val msg = when {
-                failCount == 0 -> "$successCount app(s) congelado(s) com sucesso"
-                successCount == 0 -> "Falha ao congelar $failCount app(s): ${failures.first()}"
-                else -> "$successCount congelado(s), $failCount falha(s): ${failures.first()}"
-            }
-            _snackbarEvent.emit(msg)
-        }
+        if (packages.isEmpty() || _isProcessing.value) return
+        processPackages(packages, isFreeze = true)
     }
 
     fun unfreezeSelected() {
         val packages = _selectedPackages.value.toList()
-        if (packages.isEmpty()) return
+        if (packages.isEmpty() || _isProcessing.value) return
+        processPackages(packages, isFreeze = false)
+    }
+
+    private fun processPackages(packages: List<String>, isFreeze: Boolean) {
         viewModelScope.launch {
             _showBottomSheet.value = false
             _isProcessing.value = true
@@ -192,7 +183,11 @@ class AppListViewModel : ViewModel() {
             var failCount = 0
             val failures = mutableListOf<String>()
             packages.forEach { pkg ->
-                val result = packageCommand.enablePackage(pkg)
+                val result = if (isFreeze) {
+                    packageCommand.disablePackage(pkg)
+                } else {
+                    packageCommand.enablePackage(pkg)
+                }
                 if (result.success) successCount++ else {
                     failCount++
                     failures.add(result.message)
@@ -201,20 +196,14 @@ class AppListViewModel : ViewModel() {
             _isProcessing.value = false
             _allApps.value = appRepository.getInstalledApps()
             clearSelection()
+            val verb = if (isFreeze) "congelado(s)" else "descongelado(s)"
+            val action = if (isFreeze) "congelar" else "descongelar"
             val msg = when {
-                failCount == 0 -> "$successCount app(s) descongelado(s) com sucesso"
-                successCount == 0 -> "Falha ao descongelar $failCount app(s): ${failures.first()}"
-                else -> "$successCount descongelado(s), $failCount falha(s): ${failures.first()}"
+                failCount == 0 -> "$successCount app(s) $verb com sucesso"
+                successCount == 0 -> "Falha ao $action $failCount app(s): ${failures.first()}"
+                else -> "$successCount $verb, $failCount falha(s): ${failures.first()}"
             }
-            _snackbarEvent.emit(msg)
+            _snackbarEvent.tryEmit(msg)
         }
-    }
-
-    fun enableSelected() {
-        unfreezeSelected()
-    }
-
-    fun disableSelected() {
-        freezeSelected()
     }
 }

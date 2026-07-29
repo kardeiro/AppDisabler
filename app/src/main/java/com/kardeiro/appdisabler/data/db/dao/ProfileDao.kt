@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.kardeiro.appdisabler.data.db.entity.ProfileAppEntity
 import com.kardeiro.appdisabler.data.db.entity.ProfileEntity
+import com.kardeiro.appdisabler.data.db.entity.ProfileWithApps
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -14,6 +15,10 @@ interface ProfileDao {
 
     @Query("SELECT * FROM profiles ORDER BY name ASC")
     fun getAllProfiles(): Flow<List<ProfileEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM profiles ORDER BY name ASC")
+    fun getAllProfilesWithApps(): Flow<List<ProfileWithApps>>
 
     @Query("SELECT * FROM profiles WHERE id = :id")
     suspend fun getProfileById(id: Long): ProfileEntity?

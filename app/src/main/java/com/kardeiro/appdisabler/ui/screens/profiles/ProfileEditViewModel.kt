@@ -30,17 +30,25 @@ class ProfileEditViewModel(private val profileId: Long) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            val apps = appRepository.getInstalledApps()
-            _uiState.value = _uiState.value.copy(allApps = apps, isLoading = false)
+            try {
+                val apps = appRepository.getInstalledApps()
+                _uiState.value = _uiState.value.copy(allApps = apps, isLoading = false)
 
-            if (!isNewProfile) {
-                val profile = profileRepository.getProfileById(profileId)
-                if (profile != null) {
-                    _uiState.value = _uiState.value.copy(
-                        profileName = profile.name,
-                        selectedPackages = profile.packageNames.toSet()
-                    )
+                if (!isNewProfile) {
+                    try {
+                        val profile = profileRepository.getProfileById(profileId)
+                        if (profile != null) {
+                            _uiState.value = _uiState.value.copy(
+                                profileName = profile.name,
+                                selectedPackages = profile.packageNames.toSet()
+                            )
+                        }
+                    } catch (e: Exception) {
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                    }
                 }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false)
             }
         }
     }
@@ -61,7 +69,7 @@ class ProfileEditViewModel(private val profileId: Long) : ViewModel() {
 
     fun save() {
         val state = _uiState.value
-        if (state.profileName.isBlank()) return
+        if (state.profileName.isBlank() || state.profileName.trim().length > 50) return
         viewModelScope.launch {
             _uiState.value = state.copy(isSaving = true)
             if (isNewProfile) {
