@@ -232,15 +232,16 @@ fun AppListScreen(
                                 val downPos = down.position
                                 val visitedRows = mutableListOf<Int>()
 
-                                val longPress = awaitLongPressOrCancellation(down)
+                                val longPress = awaitLongPressOrCancellation(down.id)
                                 if (longPress != null) {
+                                    val pos = longPress.position
                                     val visibleItems = gridState.layoutInfo.visibleItemsInfo
                                     val touchedItem = visibleItems.find { itemInfo ->
                                         val ox = itemInfo.offset.x
                                         val oy = itemInfo.offset.y
                                         val w = itemInfo.size.width
                                         val h = itemInfo.size.height
-                                        downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
+                                        pos.x.toInt() in ox..(ox + w) && pos.y.toInt() in oy..(oy + h)
                                     }
                                     if (touchedItem != null && touchedItem.index < apps.size) {
                                         viewModel.startSelection(apps[touchedItem.index].packageName)
