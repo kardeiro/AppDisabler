@@ -3,6 +3,7 @@ package com.kardeiro.appdisabler.ui.screens.apps
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -229,49 +230,27 @@ fun AppListScreen(
                             awaitEachGesture {
                                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
                                 val downPos = down.position
-                                var longPressTriggered = false
-                                var isDragSelecting = false
-                                var fingerLifted = false
                                 val visitedRows = mutableListOf<Int>()
 
-                                while (!longPressTriggered && !fingerLifted) {
-                                    val event = kotlinx.coroutines.withTimeoutOrNull(300L) {
-                                        awaitPointerEvent(pass = PointerEventPass.Initial)
+                                val longPress = awaitLongPressOrCancellation(down)
+                                if (longPress != null) {
+                                    val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                                    val touchedItem = visibleItems.find { itemInfo ->
+                                        val ox = itemInfo.offset.x
+                                        val oy = itemInfo.offset.y
+                                        val w = itemInfo.size.width
+                                        val h = itemInfo.size.height
+                                        downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
                                     }
-                                    if (event == null) {
-                                        longPressTriggered = true
-                                        val visibleItems = gridState.layoutInfo.visibleItemsInfo
-                                        val touchedItem = visibleItems.find { itemInfo ->
-                                            val ox = itemInfo.offset.x
-                                            val oy = itemInfo.offset.y
-                                            val w = itemInfo.size.width
-                                            val h = itemInfo.size.height
-                                            downPos.x.toInt() in ox..(ox + w) && downPos.y.toInt() in oy..(oy + h)
-                                        }
-                                        if (touchedItem != null && touchedItem.index < apps.size) {
-                                            viewModel.startSelection(apps[touchedItem.index].packageName)
-                                            visitedRows.add(touchedItem.offset.y)
-                                        }
-                                        break
+                                    if (touchedItem != null && touchedItem.index < apps.size) {
+                                        viewModel.startSelection(apps[touchedItem.index].packageName)
+                                        visitedRows.add(touchedItem.offset.y)
                                     }
-                                    val change = event.changes.firstOrNull() ?: break
-                                    if (!change.pressed) {
-                                        fingerLifted = true
-                                        break
-                                    }
-                                    val dist = (change.position - downPos).getDistance()
-                                    if (dist > 20f) {
-                                        break
-                                    }
-                                }
-
-                                if (longPressTriggered) {
                                     do {
                                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                         val change = event.changes.firstOrNull() ?: break
                                         if (!change.pressed) break
 
-                                        isDragSelecting = true
                                         change.consume()
                                         val pos = change.position
                                         val visibleItems = gridState.layoutInfo.visibleItemsInfo
@@ -313,7 +292,7 @@ fun AppListScreen(
                                     if (viewModel.selectedPackagesSnapshot.isNotEmpty()) {
                                         viewModel.showSheet()
                                     }
-                                } else if (fingerLifted) {
+                                } else {
                                     val visibleItems = gridState.layoutInfo.visibleItemsInfo
                                     val tappedItem = visibleItems.find { itemInfo ->
                                         val ox = itemInfo.offset.x

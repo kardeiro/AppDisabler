@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kardeiro.appdisabler.domain.model.AppInfo
 import com.kardeiro.appdisabler.util.ServiceLocator
-import kotlinx.coroutines.flow.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -48,11 +47,7 @@ class AppListViewModel : ViewModel() {
     private val _isSearchVisible = MutableStateFlow(false)
     private val _showBottomSheet = MutableStateFlow(false)
 
-    private val _snackbarEvent = MutableSharedFlow<String>(
-        replay = 0,
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
+    private val _snackbarEvent = MutableSharedFlow<String>()
     val snackbarEvent: SharedFlow<String> = _snackbarEvent.asSharedFlow()
 
     val selectedPackagesSnapshot: Set<String>
@@ -208,7 +203,7 @@ class AppListViewModel : ViewModel() {
                 successCount == 0 -> "Falha ao $action $failCount app(s): ${failures.first()}"
                 else -> "$successCount $verb, $failCount falha(s): ${failures.first()}"
             }
-            _snackbarEvent.emit(msg)
+            _snackbarEvent.tryEmit(msg)
         }
     }
 }

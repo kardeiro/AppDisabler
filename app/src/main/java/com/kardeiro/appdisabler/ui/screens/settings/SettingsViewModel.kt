@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kardeiro.appdisabler.util.ServiceLocator
-import kotlinx.coroutines.flow.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,11 +44,7 @@ class SettingsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private val _messageEvent = MutableSharedFlow<String>(
-        replay = 0,
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
+    private val _messageEvent = MutableSharedFlow<String>()
     val messageEvent: SharedFlow<String> = _messageEvent.asSharedFlow()
 
     init {
@@ -78,9 +73,9 @@ class SettingsViewModel : ViewModel() {
                 context.contentResolver.openOutputStream(uri)?.use { stream ->
                     stream.write(json.toByteArray())
                 }
-                _messageEvent.emit("${profiles.size} perfil(is) exportado(s) com sucesso")
+                _messageEvent.tryEmit("${profiles.size} perfil(is) exportado(s) com sucesso")
             } catch (e: Exception) {
-                _messageEvent.emit("Erro ao exportar: ${e.message}")
+                _messageEvent.tryEmit("Erro ao exportar: ${e.message}")
             }
         }
     }
@@ -100,9 +95,9 @@ class SettingsViewModel : ViewModel() {
                     profileRepository.saveProfile(profile.name, profile.packageNames)
                     count++
                 }
-                _messageEvent.emit("$count perfil(is) importado(s) com sucesso")
+                _messageEvent.tryEmit("$count perfil(is) importado(s) com sucesso")
             } catch (e: Exception) {
-                _messageEvent.emit("Erro ao importar: ${e.message}")
+                _messageEvent.tryEmit("Erro ao importar: ${e.message}")
             }
         }
     }
