@@ -202,9 +202,10 @@ class AppListViewModel : ViewModel() {
             _allApps.value = appRepository.getInstalledApps()
             clearSelection()
             val verb = if (isFreeze) "congelado(s)" else "descongelado(s)"
+            val action = if (isFreeze) "congelar" else "descongelar"
             val msg = when {
                 failCount == 0 -> "$successCount app(s) $verb com sucesso"
-                successCount == 0 -> "Falha ao ${if (isFreeze) \"congelar\" else \"descongelar\"} $failCount app(s): ${failures.first()}"
+                successCount == 0 -> "Falha ao $action $failCount app(s): ${failures.first()}"
                 else -> "$successCount $verb, $failCount falha(s): ${failures.first()}"
             }
             _snackbarEvent.emit(msg)
