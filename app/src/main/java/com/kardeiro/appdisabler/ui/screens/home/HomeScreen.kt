@@ -64,7 +64,7 @@ fun HomeScreen(
             )
 
             ElevatedCard(
-                onClick = if (ready) onNavigateToAppList else null,
+                onClick = { if (ready) onNavigateToAppList() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (ready) 1f else 0.38f),
@@ -104,7 +104,7 @@ fun HomeScreen(
             }
 
             ElevatedCard(
-                onClick = if (ready) onNavigateToProfiles else null,
+                onClick = { if (ready) onNavigateToProfiles() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (ready) 1f else 0.38f),
