@@ -13,9 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +33,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kardeiro.appdisabler.ui.components.AppIcon
-import com.kardeiro.appdisabler.ui.theme.SystemAppColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,8 +78,8 @@ fun AppDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 if (app != null) {
                     Row(
@@ -98,17 +97,48 @@ fun AppDetailScreen(
                         }
                     }
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Tipo: ${if (app.isSystemApp) "Sistema" else "Usuário"}")
-                            Text("Status: ${if (app.isEnabled) "Ativado" else "Desativado"}")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Tipo", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (app.isSystemApp) "Sistema" else "Usuário",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (app.isSystemApp)
+                                        MaterialTheme.colorScheme.tertiary
+                                    else
+                                        MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Status", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (app.isEnabled) "Ativado" else "Desativado",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (app.isEnabled)
+                                        MaterialTheme.colorScheme.primary
+                                    else
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                )
+                            }
                         }
                     }
 
                     if (app.isSystemApp) {
-                        Card(
+                        ElevatedCard(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.elevatedCardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             )
                         ) {
@@ -120,11 +150,12 @@ fun AppDetailScreen(
                                 Icon(
                                     Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = SystemAppColor
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Text(
                                     "Atenção: Este é um app de sistema. Desativá-lo pode causar instabilidade no dispositivo.",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                             }
                         }
@@ -138,8 +169,6 @@ fun AppDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     Button(
                         onClick = { viewModel.toggleState() },
                         enabled = !uiState.isProcessing,
@@ -147,15 +176,19 @@ fun AppDetailScreen(
                     ) {
                         if (uiState.isProcessing) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text(if (app.isEnabled) "Desativar App" else "Ativar App")
+                            Text(if (app.isEnabled) "Desativar" else "Ativar")
                         }
                     }
                 } else {
-                    Text("App não encontrado.")
+                    Text(
+                        "App não encontrado.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

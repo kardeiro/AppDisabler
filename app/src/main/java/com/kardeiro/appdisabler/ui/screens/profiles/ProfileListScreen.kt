@@ -16,8 +16,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -73,20 +73,27 @@ fun ProfileListScreen(
                 .padding(padding)
         ) {
             if (uiState.isApplying) {
-                Card(
+                ElevatedCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(16.dp),
+                    shape = MaterialTheme.shapes.medium
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Aplicando perfil: ${uiState.applyingProfileName}")
+                        Text(
+                            "Aplicando perfil: ${uiState.applyingProfileName}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
                         LinearProgressIndicator(
                             progress = { uiState.applyProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
                         )
-                        Text("${(uiState.applyProgress * 100).toInt()}%")
+                        Text(
+                            "${(uiState.applyProgress * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
@@ -98,20 +105,34 @@ fun ProfileListScreen(
                         .padding(32.dp)
                 )
             } else if (uiState.profiles.isEmpty()) {
-                Text(
-                    "Nenhum perfil criado ainda.\nToque em + para criar um.",
+                Column(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
+                        .fillMaxSize()
                         .padding(32.dp),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        "Nenhum perfil criado ainda",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Toque em + para criar um",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(uiState.profiles, key = { it.id }) { profile ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -125,17 +146,30 @@ fun ProfileListScreen(
                                     )
                                     Text(
                                         "${profile.packageNames.size} apps",
-                                        style = MaterialTheme.typography.bodySmall
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(onClick = { viewModel.applyProfile(profile, false) }) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = "Desativar lote")
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        contentDescription = "Desativar lote",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                                 IconButton(onClick = { onNavigateToEdit(profile.id) }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Editar")
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = "Editar",
+                                        tint = MaterialTheme.colorScheme.tertiary
+                                    )
                                 }
                                 IconButton(onClick = { profileToDelete = profile }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Excluir")
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Excluir",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             }
                         }

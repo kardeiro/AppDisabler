@@ -2,6 +2,7 @@ package com.kardeiro.appdisabler.ui.screens.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,25 +10,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,35 +94,52 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            val isConnected = uiState.isShizukuAvailable && uiState.isPermissionGranted
+
             Text("Status do Shizuku", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Card(
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (uiState.isShizukuAvailable && uiState.isPermissionGranted)
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = if (isConnected)
                         MaterialTheme.colorScheme.primaryContainer
                     else
                         MaterialTheme.colorScheme.errorContainer
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        if (uiState.isShizukuAvailable && uiState.isPermissionGranted)
+                        imageVector = if (isConnected)
                             Icons.Default.CheckCircle
                         else
                             Icons.Default.Error,
-                        contentDescription = null
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp),
+                        tint = if (isConnected)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else
+                            MaterialTheme.colorScheme.onErrorContainer
                     )
+                    Spacer(modifier = Modifier.size(16.dp))
                     Text(
                         text = when {
                             !uiState.isShizukuAvailable -> "Shizuku não está rodando"
                             !uiState.isPermissionGranted -> "Permissão não concedida"
-                            else -> "Shizuku conectado e permissão concedida"
+                            else -> "Shizuku conectado e permiss\u00e3o concedida"
                         },
-                        modifier = Modifier.padding(start = 12.dp)
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isConnected)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else
+                            MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
             }
@@ -126,19 +149,29 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text("Tema", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            listOf("system" to "Seguir sistema", "light" to "Claro", "dark" to "Escuro").forEach { (mode, label) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val themeOptions = listOf(
+                "system" to "Seguir sistema",
+                "light" to "Claro",
+                "dark" to "Escuro"
+            )
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                themeOptions.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
                         selected = uiState.themeMode == mode,
-                        onClick = { viewModel.setThemeMode(mode) }
-                    )
-                    Text(label, modifier = Modifier.padding(start = 8.dp))
+                        onClick = { viewModel.setThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = themeOptions.size
+                        )
+                    ) {
+                        Text(label)
+                    }
                 }
             }
 
@@ -147,12 +180,44 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text("Perfis", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = { exportLauncher.launch("perfis_appdisabler.json") }) {
-                Text("Exportar perfis (JSON)")
-            }
-            TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
-                Text("Importar perfis (JSON)")
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("perfis_appdisabler.json") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileUpload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Exportar perfis (JSON)")
+                    }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Importar perfis (JSON)")
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -160,13 +225,35 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text("Sobre", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Desativador de Apps v1.0.0", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "Desative e ative aplicativos do Android sem root, usando Shizuku.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "Desativador de Apps",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "v1.0.0",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Desative e ative aplicativos do Android sem root, usando Shizuku.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
