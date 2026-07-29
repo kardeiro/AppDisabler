@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,11 +94,22 @@ fun ProfileEditScreen(
                 singleLine = true
             )
 
-            Text(
-                "Selecione os apps (${uiState.selectedPackages.size} selecionados)",
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.titleSmall
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Selecione os apps",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${uiState.selectedPackages.size} selecionados",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             if (uiState.isLoading) {
                 CircularProgressIndicator(
@@ -106,42 +119,48 @@ fun ProfileEditScreen(
                 )
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(uiState.allApps, key = { it.packageName }) { app ->
                         val isSelected = uiState.selectedPackages.contains(app.packageName)
-                        Row(
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.togglePackage(app.packageName) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = null
-                            )
-                            AppIcon(
-                                app = app,
-                                modifier = Modifier.padding(end = 12.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    app.packageName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                .clickable { viewModel.togglePackage(app.packageName) },
+                            shape = MaterialTheme.shapes.small,
+                            colors = if (isSelected) {
+                                CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
                                 )
+                            } else {
+                                CardDefaults.cardColors()
                             }
-                            if (isSelected) {
-                                IconButton(onClick = { viewModel.togglePackage(app.packageName) }) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Remover",
-                                        tint = MaterialTheme.colorScheme.error
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppIcon(
+                                    app = app,
+                                    modifier = Modifier
+                                        .padding(end = 12.dp)
+                                        .size(40.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        app.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { viewModel.togglePackage(app.packageName) }
+                                )
                             }
                         }
                     }

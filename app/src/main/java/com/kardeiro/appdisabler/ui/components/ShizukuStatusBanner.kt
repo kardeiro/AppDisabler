@@ -10,8 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ fun ShizukuStatusBanner(
     onRefresh: () -> Unit
 ) {
     val containerColor: Color
+    val contentColor: Color
     val icon: ImageVector
     val title: String
     val message: String
@@ -39,32 +41,39 @@ fun ShizukuStatusBanner(
     when {
         !isAvailable -> {
             containerColor = MaterialTheme.colorScheme.errorContainer
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
             icon = Icons.Default.Error
             title = "Shizuku não está rodando"
             message = "Instale o Shizuku pela Play Store e inicie-o via ADB wireless ou root. Depois toque em atualizar."
         }
         !isPermissionGranted -> {
             containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
             icon = Icons.Default.Error
             title = "Permissão não concedida"
             message = "O Shizuku está rodando, mas a permissão não foi concedida. Toque abaixo para solicitar."
         }
         else -> {
             containerColor = MaterialTheme.colorScheme.primaryContainer
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             icon = Icons.Default.CheckCircle
             title = "Shizuku conectado"
             message = "Tudo pronto! Você pode ativar e desativar aplicativos."
         }
     }
 
-    Card(
+    ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Icon(
                     icon,
@@ -80,7 +89,12 @@ fun ShizukuStatusBanner(
                 }
             }
             if (isAvailable && !isPermissionGranted) {
-                TextButton(onClick = onRequestPermission) {
+                TextButton(
+                    onClick = onRequestPermission,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = contentColor
+                    )
+                ) {
                     Text("Conceder permissão")
                 }
             }
