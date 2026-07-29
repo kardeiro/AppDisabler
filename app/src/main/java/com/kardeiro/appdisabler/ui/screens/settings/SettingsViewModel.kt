@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kardeiro.appdisabler.util.ServiceLocator
+import kotlinx.coroutines.flow.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,7 +45,11 @@ class SettingsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private val _messageEvent = MutableSharedFlow<String>()
+    private val _messageEvent = MutableSharedFlow<String>(
+        replay = 0,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val messageEvent: SharedFlow<String> = _messageEvent.asSharedFlow()
 
     init {
@@ -87,8 +92,11 @@ class SettingsViewModel : ViewModel() {
                     stream.bufferedReader().readText()
                 } ?: throw Exception("Arquivo vazio")
                 val importData = Json.decodeFromString<ExportData>(json)
+                val packageNameRegex = Regex("^[a-zA-Z0-9._]+$")
                 var count = 0
                 importData.profiles.forEach { profile ->
+                    val valid = profile.packageNames.all { it.matches(packageNameRegex) }
+                    if (!valid) throw IllegalArgumentException("Nome de pacote inválido encontrado no arquivo")
                     profileRepository.saveProfile(profile.name, profile.packageNames)
                     count++
                 }

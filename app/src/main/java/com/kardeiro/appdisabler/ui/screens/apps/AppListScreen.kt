@@ -92,12 +92,14 @@ fun AppListScreen(
                 )
                 TextButton(
                     onClick = { viewModel.freezeSelected() },
+                    enabled = !uiState.isProcessing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Text("Congelar (desativar)", style = MaterialTheme.typography.bodyLarge)
                 }
                 TextButton(
                     onClick = { viewModel.unfreezeSelected() },
+                    enabled = !uiState.isProcessing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Text("Descongelar (ativar)", style = MaterialTheme.typography.bodyLarge)
@@ -292,7 +294,7 @@ fun AppListScreen(
                                                     val pkgsToDeselect = visibleItems
                                                         .filter { it.offset.y in removedRows }
                                                         .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
-                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    val newSel = viewModel.selectedPackagesSnapshot.toMutableSet()
                                                     newSel.removeAll(pkgsToDeselect)
                                                     viewModel.setSelection(newSel)
                                                 } else {
@@ -300,7 +302,7 @@ fun AppListScreen(
                                                     val rowPackages = visibleItems
                                                         .filter { it.offset.y == rowY }
                                                         .mapNotNull { if (it.index < apps.size) apps[it.index].packageName else null }
-                                                    val newSel = viewModel.uiState.value.selectedPackages.toMutableSet()
+                                                    val newSel = viewModel.selectedPackagesSnapshot.toMutableSet()
                                                     newSel.addAll(rowPackages)
                                                     viewModel.setSelection(newSel)
                                                 }
@@ -308,7 +310,7 @@ fun AppListScreen(
                                         }
                                     } while (true)
 
-                                    if (viewModel.uiState.value.selectedPackages.isNotEmpty()) {
+                                    if (viewModel.selectedPackagesSnapshot.isNotEmpty()) {
                                         viewModel.showSheet()
                                     }
                                 } else if (fingerLifted) {

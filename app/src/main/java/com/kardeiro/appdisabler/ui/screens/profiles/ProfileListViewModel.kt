@@ -42,6 +42,7 @@ class ProfileListViewModel : ViewModel() {
     }
 
     fun applyProfile(profile: Profile, enable: Boolean) {
+        if (_uiState.value.isApplying) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isApplying = true,
